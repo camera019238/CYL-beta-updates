@@ -119,7 +119,11 @@ function pickCpuFromSuggestions(
   return { word: pick.word, points: pick.length, detail: pick.detail };
 }
 
-const GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] as const;
+const GEMINI_MODELS = [
+  'gemini-4-hydrogen',
+  'gemini-3.1-flash-lite',
+  'gemini-2.5-flash',
+] as const;
 let activeModelIndex = 0;
 let fallbackCooldownUntil = 0;
 const FALLBACK_COOLDOWN_MS = 5 * 60 * 1000;
@@ -133,9 +137,9 @@ function getPreferredModelOrder(): string[] {
   return [primary, ...rest];
 }
 
-function isTokenLimitError(status: number, message: string): boolean {
-  if (status === 429) return true;
-  return /token|max_tokens|resource_exhausted|quota|rate.?limit|limit|exceeded|too.?large|context|tpm|tpd|rpm|429/i.test(
+function shouldFallbackToNextModel(status: number, message: string): boolean {
+  if (status === 429 || status === 404) return true;
+  return /token|max_tokens|resource_exhausted|quota|rate.?limit|limit|exceeded|too.?large|context|tpm|tpd|rpm|429|not.?found|unsupported|not.?supported|unknown.?model/i.test(
     message,
   );
 }
@@ -151,7 +155,15 @@ async function callGeminiJson(
 
   for (let i = 0; i < modelOrder.length; i++) {
     const model = modelOrder[i];
-    const thinkingLevel = model === 'gemini-3.1-flash-lite' ? 'MINIMAL' : 'LOW';
+    const generationConfig: Record<string, unknown> = {
+      responseMimeType: 'application/json',
+      responseSchema,
+    };
+    if (model !== 'gemini-2.5-flash') {
+      generationConfig.thinkingConfig = {
+        thinkingLevel: model === 'gemini-3.1-flash-lite' ? 'MINIMAL' : 'LOW',
+      };
+    }
 
     const resp = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -165,11 +177,7 @@ async function callGeminiJson(
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemText }] },
           contents: [{ role: 'user', parts: [{ text: userText }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema,
-            thinkingConfig: { thinkingLevel },
-          },
+          generationConfig,
         }),
       },
     );
@@ -180,7 +188,7 @@ async function callGeminiJson(
         `Gemini HTTP ${resp.status}${txt ? `: ${txt.slice(0, 140)}` : ''}`,
       );
       lastErr = err;
-      if (i + 1 < modelOrder.length && isTokenLimitError(resp.status, txt)) {
+      if (i + 1 < modelOrder.length && shouldFallbackToNextModel(resp.status, txt)) {
         const nextIdx = GEMINI_MODELS.indexOf(
           modelOrder[i + 1] as (typeof GEMINI_MODELS)[number],
         );
@@ -499,7 +507,9 @@ export default {
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
 
-    if (url.pathname === '/sw.js') {
+    if (url.pathname === '/' || url.pathname === '/index.html') {
+      headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+    } else if (url.pathname === '/sw.js' || /^\/workbox-.*\.js$/.test(url.pathname)) {
       headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
       headers.set('Content-Type', 'application/javascript; charset=utf-8');
     } else if (url.pathname === '/manifest.webmanifest') {

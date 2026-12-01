@@ -246,17 +246,18 @@ export async function exportCloudflarePagesZip(): Promise<{
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="CifrasLetras" />
-    <link rel="icon" href="./icon.ico" sizes="any" />
-    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="/icon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" crossorigin href="./assets/app.css" />
-    <script type="module" crossorigin src="./assets/app.js"><\/script>
+    <style>html,body,*,*::before,*::after{user-select:none!important;-webkit-user-select:none!important;-moz-user-select:none!important;-ms-user-select:none!important;-webkit-touch-callout:none!important;}</style>
+    <link rel="stylesheet" crossorigin href="/assets/app.css" />
+    <script type="module" crossorigin src="/assets/app.js"><\/script>
   </head>
-  <body class="bg-[#070D19] text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-100">
+  <body class="bg-[#070D19] text-slate-100 antialiased select-none">
     <div id="root"></div>
   </body>
 </html>
@@ -264,13 +265,13 @@ export async function exportCloudflarePagesZip(): Promise<{
 
   const manifestJson = JSON.stringify(
     {
-      id: './',
+      id: '/',
       name: 'Cifras y Letras TV',
       short_name: 'CifrasLetras',
       description:
         'Concurso de Cifras y Letras con diccionario español, solucionador paso a paso, duelo CPU y modo offline.',
-      start_url: './',
-      scope: './',
+      start_url: '/',
+      scope: '/',
       display: 'standalone',
       orientation: 'portrait-primary',
       background_color: '#070D19',
@@ -308,40 +309,60 @@ export async function exportCloudflarePagesZip(): Promise<{
   );
 
   const swAssets = [
-    './',
-    './index.html',
-    './assets/app.js',
-    './assets/app.css',
-    ...chunks.map((c) => `./assets/${c.name}`),
-    './assets/aistudio/Lsound_c7ca658e.mp3',
-    './assets/aistudio/Csound_66055636.mp3',
-    './assets/aistudio/button-gong_26dfc93d.mp3',
-    './assets/aistudio/infinite-loop_8ae8f147.mp3',
-    './manifest.webmanifest',
-    './icon.svg',
-    './pwa-192x192.png',
-    './pwa-512x512.png',
+    '/',
+    '/index.html',
+    '/assets/app.js',
+    '/assets/app.css',
+    ...chunks.map((c) => `/assets/${c.name}`),
+    '/assets/aistudio/Lsound_c7ca658e.mp3',
+    '/assets/aistudio/Csound_66055636.mp3',
+    '/assets/aistudio/button-gong_26dfc93d.mp3',
+    '/assets/aistudio/infinite-loop_8ae8f147.mp3',
+    '/manifest.webmanifest',
+    '/icon.svg',
+    '/pwa-192x192.png',
+    '/pwa-512x512.png',
   ];
 
-  const swJs = `const CACHE_NAME = 'cifras-letras-cf-v2';
+  const swJs = `const CACHE_NAME = 'cifras-letras-cf-v3';
 const ASSETS = ${JSON.stringify(swAssets, null, 2)};
 self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).catch(() => {}));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(self.clients.claim());
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.pathname.startsWith('/api/')) return;
+  if (e.request.mode === 'navigate') {
+    e.respondWith(
+      fetch(e.request).catch(() => caches.match('/index.html'))
+    );
+    return;
+  }
   e.respondWith(
     caches.match(e.request).then((cached) => cached || fetch(e.request))
   );
 });
 `;
 
-  const headersTxt = `/sw.js
+  const headersTxt = `/
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Content-Type: application/javascript; charset=utf-8
+
+/workbox-*.js
   Cache-Control: no-cache, no-store, must-revalidate
   Content-Type: application/javascript; charset=utf-8
 
@@ -366,9 +387,6 @@ self.addEventListener('fetch', (e) => {
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-`;
-
-  const redirectsTxt = `/* /index.html 200
 `;
 
   const pagesHealthFn = `export async function onRequestGet(context: { env: { GEMINI_API_KEY?: string } }): Promise<Response> {
@@ -911,7 +929,6 @@ export async function onRequestPost(context: {
   });
   entries.push({ name: 'sw.js', data: encoder.encode(swJs) });
   entries.push({ name: '_headers', data: encoder.encode(headersTxt) });
-  entries.push({ name: '_redirects', data: encoder.encode(redirectsTxt) });
   entries.push({
     name: 'functions/api/health.ts',
     data: encoder.encode(pagesHealthFn),

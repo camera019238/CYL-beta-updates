@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
+  ArrowUpRight,
   Award,
   BookOpen,
   Brain,
@@ -8,6 +9,7 @@ import {
   ChartColumn,
   Cloud,
   Gamepad2,
+  Globe,
   Settings,
   Volume2,
   X,
@@ -17,6 +19,7 @@ import { DailyChallengeView } from './components/DailyChallengeView';
 import { DictionaryLab } from './components/DictionaryLab';
 import { GamePage } from './components/GamePage';
 import { IntroSplash } from './components/IntroSplash';
+import { ModeSelectPage } from './components/ModeSelectPage';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsModal } from './components/SettingsModal';
@@ -69,9 +72,52 @@ const NAV_TABS: {
   { id: 'estadisticas', label: 'Récords', icon: ChartColumn },
 ];
 
+function enterBrowserFullscreen(): void {
+  if (typeof document === 'undefined') return;
+  try {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+    };
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) return;
+    const el = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    if (typeof el.requestFullscreen === 'function') {
+      const res = el.requestFullscreen();
+      if (res && typeof res.catch === 'function') {
+        res.catch(() => {});
+      }
+    } else if (typeof el.webkitRequestFullscreen === 'function') {
+      el.webkitRequestFullscreen();
+    }
+  } catch {
+    // Ignore fullscreen restrictions in embedded previews
+  }
+}
+
+function exitBrowserFullscreen(): void {
+  if (typeof document === 'undefined') return;
+  try {
+    const doc = document as Document & {
+      webkitExitFullscreen?: () => Promise<void> | void;
+      webkitFullscreenElement?: Element | null;
+    };
+    if (doc.fullscreenElement && typeof doc.exitFullscreen === 'function') {
+      doc.exitFullscreen().catch(() => {});
+    } else if (
+      doc.webkitFullscreenElement &&
+      typeof doc.webkitExitFullscreen === 'function'
+    ) {
+      doc.webkitExitFullscreen();
+    }
+  } catch {
+    // Ignore fullscreen exit errors
+  }
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTabId>('plato');
-  const [activePage, setActivePage] = useState<'lobby' | 'game'>('lobby');
+  const [activePage, setActivePage] = useState<'lobby' | 'modes' | 'game'>('lobby');
   const [stagePhase, setStagePhase] = useState<
     'idle' | 'leaving-to-game' | 'leaving-to-lobby'
   >('idle');
@@ -120,28 +166,49 @@ export default function App() {
     }, 4200);
   }, []);
 
-  const handleEnterGamePage = useCallback(() => {
-    if (stagePhase !== 'idle' || activePage === 'game') return;
-    soundEngine.play('gong');
-    setStagePhase('leaving-to-game');
-    if (transitionTimerRef.current !== null) {
-      window.clearTimeout(transitionTimerRef.current);
-    }
-    transitionTimerRef.current = window.setTimeout(() => {
-      setActivePage('game');
-      setStagePhase('idle');
-      try {
-        if (window.location.hash !== '#jugar') {
-          window.history.pushState({ page: 'game' }, '', '#jugar');
-        }
-      } catch {
-        // Ignore history API restrictions in embedded sandboxes
+  const handleOpenModesPage = useCallback(() => {
+    if (stagePhase !== 'idle' || activePage !== 'lobby') return;
+    soundEngine.play('tick');
+    setActivePage('modes');
+    try {
+      if (window.location.hash !== '#modos') {
+        window.history.pushState({ page: 'modes' }, '', '#modos');
       }
-    }, 540);
+    } catch {
+      // Ignore history API restrictions in embedded sandboxes
+    }
   }, [activePage, stagePhase]);
+
+  const handleEnterGamePage = useCallback(
+    (modeOverride?: GameMode) => {
+      if (stagePhase !== 'idle' || activePage === 'game') return;
+      if (modeOverride) {
+        setSelectedMode(modeOverride);
+      }
+      enterBrowserFullscreen();
+      soundEngine.play('gong');
+      setStagePhase('leaving-to-game');
+      if (transitionTimerRef.current !== null) {
+        window.clearTimeout(transitionTimerRef.current);
+      }
+      transitionTimerRef.current = window.setTimeout(() => {
+        setActivePage('game');
+        setStagePhase('idle');
+        try {
+          if (window.location.hash !== '#jugar') {
+            window.history.pushState({ page: 'game' }, '', '#jugar');
+          }
+        } catch {
+          // Ignore history API restrictions in embedded sandboxes
+        }
+      }, 420);
+    },
+    [activePage, stagePhase],
+  );
 
   const handleBackToLobby = useCallback(() => {
     if (stagePhase !== 'idle' || activePage === 'lobby') return;
+    exitBrowserFullscreen();
     soundEngine.stopRoundTrack();
     soundEngine.play('tick');
     setStagePhase('leaving-to-lobby');
@@ -153,7 +220,7 @@ export default function App() {
       setStagePhase('idle');
       setEntranceCycle((c) => c + 1);
       try {
-        if (window.location.hash === '#jugar') {
+        if (window.location.hash === '#jugar' || window.location.hash === '#modos') {
           window.history.replaceState(
             null,
             '',
@@ -163,13 +230,18 @@ export default function App() {
       } catch {
         // Ignore history API restrictions in embedded sandboxes
       }
-    }, 480);
+    }, 360);
   }, [activePage, stagePhase]);
 
   useEffect(() => {
     const onPopState = () => {
-      if (activePage === 'game' && stagePhase === 'idle') {
+      if (stagePhase !== 'idle') return;
+      if (activePage === 'game') {
         handleBackToLobby();
+      } else if (activePage === 'modes') {
+        soundEngine.play('tick');
+        setActivePage('lobby');
+        setEntranceCycle((c) => c + 1);
       }
     };
     window.addEventListener('popstate', onPopState);
@@ -307,6 +379,8 @@ export default function App() {
 
   const showLobbyShell =
     !showIntro && activePage === 'lobby' && stagePhase === 'idle';
+  const showModesPage =
+    !showIntro && activePage === 'modes' && stagePhase === 'idle';
   const showGamePage =
     !showIntro && activePage === 'game' && stagePhase === 'idle';
 
@@ -442,6 +516,21 @@ export default function App() {
                   className="flex items-center gap-2 shrink-0"
                 >
                   {pwaBannerDismissed && <PWAInstallButton compact />}
+                  <motion.a
+                    href="https://cyl-multiplayer.pages.dev"
+                    target="_top"
+                    rel="noopener noreferrer"
+                    onClick={() => soundEngine.play('tick')}
+                    whileHover={{ scale: 1.04 }}
+                    whileTap={{ scale: 0.94 }}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-emerald-500/25 to-cyan-500/25 hover:from-emerald-500/35 hover:to-cyan-500/35 border border-emerald-400/65 text-emerald-200 text-xs font-extrabold whitespace-nowrap shadow-[0_0_18px_rgba(16,185,129,0.22)] transition-colors cursor-pointer"
+                    title="Abrir modo multijugador en distintos dispositivos (cyl-multiplayer.pages.dev)"
+                  >
+                    <Globe className="w-4 h-4 text-emerald-300 shrink-0" />
+                    <span className="sm:hidden">Multi</span>
+                    <span className="hidden sm:inline">Multijugador</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  </motion.a>
                   <motion.button
                     type="button"
                     whileHover={{ scale: 1.04 }}
@@ -534,14 +623,9 @@ export default function App() {
                     transition={{ type: 'spring', stiffness: 280, damping: 24 }}
                   >
                     <StudioLobbyPortal
-                      selectedMode={selectedMode}
-                      onSelectMode={(m) => {
-                        soundEngine.play('tick');
-                        setSelectedMode(m);
-                      }}
                       stats={stats}
                       dictStats={dictStats}
-                      onOpenGamePage={handleEnterGamePage}
+                      onOpenModesPage={handleOpenModesPage}
                     />
                   </motion.div>
                 )}
@@ -666,16 +750,25 @@ export default function App() {
           </motion.div>
         )}
 
+        {showModesPage && (
+          <ModeSelectPage
+            key="dedicated-modes-page-shell"
+            selectedMode={selectedMode}
+            studioTheme={settings.studioTheme}
+            onSelectAndPlay={(mode) => handleEnterGamePage(mode)}
+            onBackToLobby={handleBackToLobby}
+          />
+        )}
+
         {showGamePage && (
           <GamePage
             key="dedicated-game-page-shell"
             initialMode={selectedMode}
             settings={settings}
-            onToggleSound={() => {
-              soundEngine.play('hint');
-              setSettingsOpen(true);
-            }}
             onOpenSettings={() => setSettingsOpen(true)}
+            onChangeVolume={(volume) =>
+              setSettings((s) => ({ ...s, volume }))
+            }
             onChangeTimeLimit={(seconds, targetPhase) =>
               setSettings((s) => {
                 if (targetPhase === 'cifras') {
@@ -695,6 +788,7 @@ export default function App() {
             dictStats={dictStats}
             stats={stats}
             pendingPuzzle={pendingPuzzle}
+            onLoadPuzzle={(puzzle) => setPendingPuzzle(puzzle)}
             onClearPendingPuzzle={() => setPendingPuzzle(null)}
             onSavePuzzle={handleSavePuzzle}
             onRecordSurvivalBest={handleRecordSurvivalBest}

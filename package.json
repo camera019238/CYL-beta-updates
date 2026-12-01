@@ -13,8 +13,8 @@
     "clean": "rm -rf dist release release-win-kit server.js",
     "lint": "tsc --noEmit",
     "desktop:win": "vite build && npx --yes electron-builder --config electron-builder.json --win",
-    "cf:dev": "vite build && npx --yes wrangler dev",
-    "cf:deploy": "vite build && npx --yes wrangler deploy",
+    "cf:dev": "vite build && npx --yes wrangler dev --config wrangler.worker.toml",
+    "cf:deploy": "vite build && npx --yes wrangler deploy --config wrangler.worker.toml",
     "cf:pages:dev": "vite build && npx --yes wrangler pages dev dist",
     "cf:pages": "vite build && npx --yes wrangler pages deploy dist --project-name=cifras-y-letras-tv"
   },

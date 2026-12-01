@@ -37,10 +37,11 @@ export async function exportWindowsDesktopZip(): Promise<{
     <link rel="icon" type="image/x-icon" href="./icon.ico" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="manifest" href="./manifest.webmanifest" />
+    <style>html,body,*,*::before,*::after{user-select:none!important;-webkit-user-select:none!important;}</style>
     <link rel="stylesheet" crossorigin href="./assets/app.css" />
     <script type="module" crossorigin src="./assets/app.js"></script>
   </head>
-  <body class="bg-[#070D19] text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-100">
+  <body class="bg-[#070D19] text-slate-100 antialiased select-none">
     <div id="root"></div>
   </body>
 </html>

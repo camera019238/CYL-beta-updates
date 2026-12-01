@@ -81,12 +81,12 @@ if exist "%APP_DIR%\icon.ico" set ICON_ARG=/win32icon:"%APP_DIR%\icon.ico"
 set WEB_EXT_ARG=/r:System.Web.Extensions.dll
 if exist "%CSC_DIR%\System.Web.Extensions.dll" set WEB_EXT_ARG=/r:"%CSC_DIR%\System.Web.Extensions.dll"
 
-"%CSC%" /nologo /target:winexe /optimize+ /platform:anycpu /codepage:65001 /utf8output %ICON_ARG% /resource:"app.zip,app.zip" /r:System.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll %WEB_EXT_ARG% /out:"%OUT_EXE%" "%CS_SRC%"
+"%CSC%" /nologo /target:winexe /optimize+ /platform:anycpu /codepage:65001 /utf8output %ICON_ARG% /resource:app.zip,app.zip /r:System.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll %WEB_EXT_ARG% /out:"%OUT_EXE%" "%CS_SRC%"
 set "BUILD_ERR=%errorlevel%"
 
 if not "%BUILD_ERR%"=="0" if not "%ICON_ARG%"=="" (
   echo [AVISO] Reintentando compilacion sin icono embebido...
-  "%CSC%" /nologo /target:winexe /optimize+ /platform:anycpu /codepage:65001 /utf8output /resource:"app.zip,app.zip" /r:System.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll %WEB_EXT_ARG% /out:"%OUT_EXE%" "%CS_SRC%"
+  "%CSC%" /nologo /target:winexe /optimize+ /platform:anycpu /codepage:65001 /utf8output /resource:app.zip,app.zip /r:System.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll %WEB_EXT_ARG% /out:"%OUT_EXE%" "%CS_SRC%"
   set "BUILD_ERR=%errorlevel%"
 )
 

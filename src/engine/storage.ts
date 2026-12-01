@@ -6,8 +6,12 @@ export type GameMode =
   | 'duelo_cpu'
   | 'duelo_local'
   | 'duelo_final'
+  | 'ronda_final'
+  | 'la_llave'
   | 'supervivencia'
   | 'blitz'
+  | 'gran_experto'
+  | 'maraton'
   | 'cifras'
   | 'letras';
 

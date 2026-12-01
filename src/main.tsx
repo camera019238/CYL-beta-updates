@@ -4,9 +4,21 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
 
+window.__APP_MOUNTED__ = true;
+try {
+  window.sessionStorage.removeItem('cyl_boot_recover');
+} catch {
+  // Ignore sessionStorage restrictions
+}
+
 try {
   if ('serviceWorker' in navigator) {
-    registerSW({ immediate: true });
+    registerSW({
+      immediate: true,
+      onRegisterError() {
+        // Ignore SW registration errors in restricted contexts
+      },
+    });
   }
 } catch {
   // Ignore SW registration issues in restricted environments
@@ -55,9 +67,6 @@ class AppErrorBoundary extends Component<
     return this.props.children;
   }
 }
-
-window.__APP_MOUNTED__ = true;
-document.getElementById('pwa-premount-bar')?.remove();
 
 createRoot(document.getElementById('root')!).render(
   <AppErrorBoundary>

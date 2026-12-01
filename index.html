@@ -14,73 +14,104 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="CifrasLetras" />
-    <link rel="icon" href="./icon.ico" sizes="any" />
-    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="icon" href="/icon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      html, body, *, *::before, *::after {
+        user-select: none !important;
+        -webkit-user-select: none !important;
+        -moz-user-select: none !important;
+        -ms-user-select: none !important;
+        -webkit-touch-callout: none !important;
+      }
+    </style>
   </head>
-  <body class="bg-[#070D19] text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-100">
-    <div
-      id="pwa-premount-bar"
-      class="bg-[#0F1B33] border-b border-cyan-500/30 px-4 py-2.5 text-sm text-slate-100"
-    >
-      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-        <p class="font-medium text-slate-200">
-          Instálalo, fíjalo y recárgalo.
-        </p>
-        <div class="flex items-center gap-2">
-          <button
-            id="pwa-premount-btn"
-            type="button"
-            class="min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm whitespace-nowrap cursor-pointer"
-          >
-            Instalar como PWA
-          </button>
+  <body class="bg-[#070D19] text-slate-100 antialiased select-none">
+    <div id="root">
+      <div
+        id="app-boot-fallback"
+        style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#070D19;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif"
+      >
+        <div style="font-weight:800;font-size:20px;letter-spacing:-0.02em;color:#ffffff">
+          Cifras y Letras TV
+        </div>
+        <div id="app-boot-status" style="font-size:13px;color:#94a3b8;max-width:420px;line-height:1.5">
+          Cargando plató…
         </div>
       </div>
-      <p id="pwa-premount-hint" hidden class="max-w-7xl mx-auto mt-2 text-xs text-cyan-200">
-        Pulsa el icono de instalar en la barra de direcciones (o el menú del navegador → Instalar aplicación), fíjalo y recárgalo.
-      </p>
     </div>
     <script>
       (function () {
-        var bar = document.getElementById('pwa-premount-bar');
-        var btn = document.getElementById('pwa-premount-btn');
-        var hint = document.getElementById('pwa-premount-hint');
-        var isStandalone =
-          (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
-          window.navigator.standalone === true;
-        if (isStandalone && bar) {
-          bar.hidden = true;
+        document.addEventListener('selectstart', function (e) {
+          e.preventDefault();
+        });
+
+        if (window.location.pathname === '/index.html') {
+          try {
+            window.history.replaceState(null, '', '/' + window.location.search + window.location.hash);
+          } catch (e) {}
         }
+
         window.addEventListener('beforeinstallprompt', function (e) {
           e.preventDefault();
           window.__deferredPwaPrompt = e;
         });
+
         window.addEventListener('appinstalled', function () {
           window.__deferredPwaPrompt = null;
-          if (bar) bar.hidden = true;
         });
-        if (btn) {
-          btn.addEventListener('click', function () {
-            var promptEvt = window.__deferredPwaPrompt;
-            if (promptEvt && typeof promptEvt.prompt === 'function') {
-              promptEvt.prompt();
-              if (promptEvt.userChoice) {
-                promptEvt.userChoice.finally(function () {
-                  window.__deferredPwaPrompt = null;
-                });
-              }
-            } else if (hint) {
-              hint.hidden = !hint.hidden;
-            }
-          });
-        }
+
+        window.setTimeout(function () {
+          if (window.__APP_MOUNTED__) return;
+
+          var recoverKey = 'cyl_boot_recover';
+          var alreadyTried = false;
+          try {
+            alreadyTried = window.sessionStorage.getItem(recoverKey) === '1';
+          } catch (e) {}
+
+          if (!alreadyTried && 'serviceWorker' in navigator) {
+            try {
+              window.sessionStorage.setItem(recoverKey, '1');
+            } catch (e) {}
+            navigator.serviceWorker
+              .getRegistrations()
+              .then(function (regs) {
+                return Promise.all(
+                  regs.map(function (reg) {
+                    return reg.unregister();
+                  })
+                );
+              })
+              .then(function () {
+                if ('caches' in window) {
+                  return caches.keys().then(function (keys) {
+                    return Promise.all(
+                      keys.map(function (k) {
+                        return caches.delete(k);
+                      })
+                    );
+                  });
+                }
+              })
+              .finally(function () {
+                window.location.reload();
+              });
+            return;
+          }
+
+          var statusEl = document.getElementById('app-boot-status');
+          if (statusEl) {
+            statusEl.innerHTML =
+              'No se pudo iniciar la aplicación desde esta ruta. Si estás desplegando en Cloudflare Pages, configura <strong>Build command: npm run build</strong> y <strong>Build output directory: dist</strong>.';
+          }
+        }, 3800);
       })();
     </script>
-    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -2,8 +2,11 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
+import {fileURLToPath} from 'url';
 import {defineConfig, type Plugin} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+
+const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 
 const MIME_BY_EXT: Record<string, string> = {
   '.js': 'application/javascript; charset=utf-8',
@@ -49,7 +52,7 @@ function readDistBundleManifest(distDir: string) {
 }
 
 function bundleExportBridge(): Plugin {
-  const distDir = path.resolve(__dirname, 'dist');
+  const distDir = path.resolve(ROOT_DIR, 'dist');
   return {
     name: 'bundle-export-bridge',
     writeBundle() {
@@ -109,32 +112,24 @@ function bundleExportBridge(): Plugin {
 
 export default defineConfig(() => {
   return {
-    base: './',
+    base: '/',
     plugins: [
       react(),
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        includeManifestIcons: false,
         includeAssets: [
-          'icon.ico',
-          'icon.svg',
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
-          'assets/aistudio/Lsound_c7ca658e.mp3',
-          'assets/aistudio/Csound_66055636.mp3',
-          'assets/aistudio/button-gong_26dfc93d.mp3',
-          'assets/aistudio/infinite-loop_8ae8f147.mp3',
+          'assets/aistudio/cabecera.mp4',
         ],
         manifest: {
-          id: './',
+          id: '/',
           name: 'Cifras y Letras TV',
           short_name: 'CifrasLetras',
           description:
             'Concurso de Cifras y Letras con diccionario español, solucionador paso a paso, duelo CPU y modo offline.',
-          start_url: './',
-          scope: './',
+          start_url: '/',
+          scope: '/',
           display: 'standalone',
           orientation: 'portrait-primary',
           background_color: '#070D19',
@@ -168,9 +163,23 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,mp3}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,mp3}'],
+          globIgnores: [
+            '_headers',
+            '_redirects',
+            'bundle-manifest.json',
+            'assets/aistudio/*.js',
+            'assets/aistudio/*.css',
+            'assets/aistudio/*.html',
+            'assets/aistudio/*.webmanifest',
+            'assets/aistudio/*.png',
+            'assets/aistudio/*.svg',
+            'assets/aistudio/*.txt',
+          ],
+          cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//, /^\/assets\//, /\.[a-zA-Z0-9]+$/],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -211,8 +220,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(ROOT_DIR, 'dist');
+          const srcAssets = path.resolve(ROOT_DIR, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -222,7 +231,7 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(ROOT_DIR, '.'),
       },
     },
     server: {
